@@ -1,0 +1,173 @@
+import java.util.*; 
+class InsufficientFundsException extends Exception {
+    public InsufficientFundsException(String message) {
+        super(message);
+    }
+}
+ 
+interface BankOperations {
+    void deposit(double amount);
+    void withdraw(double amount) throws InsufficientFundsException;
+    void displayBalance();
+}
+ 
+abstract class Account implements BankOperations {
+    protected String accountHolder;
+    protected double balance;
+
+    Account(String name, double initialAmount) {
+        this.accountHolder = name;
+        this.balance = initialAmount;
+    }
+
+    public void deposit(double amount) {
+        balance += amount;
+        System.out.println("Deposited ₹" + amount);
+    }
+
+    public void displayBalance() {
+        System.out.println(accountHolder + "'s Balance: ₹" + balance);
+    }
+
+    abstract void accountType();
+}
+
+class SavingsAccount extends Account {
+    SavingsAccount(String name, double initialAmount) {
+        super(name, initialAmount);
+    }
+
+    @Override
+    public void withdraw(double amount) throws InsufficientFundsException {
+        if (amount > balance)
+            throw new InsufficientFundsException("Not enough balance!");
+        balance -= amount;
+        System.out.println("Withdrew ₹" + amount);
+    }
+
+    @Override
+    void accountType() {
+        System.out.println("Account Type: Savings Account");
+    }
+}
+
+class CurrentAccount extends Account {
+    CurrentAccount(String name, double initialAmount) {
+        super(name, initialAmount);
+    }
+
+    @Override
+    public void withdraw(double amount) throws InsufficientFundsException {
+        if (amount > balance + 1000) // Overdraft limit ₹1000
+            throw new InsufficientFundsException("Exceeds overdraft limit!");
+        balance -= amount;
+        System.out.println("Withdrew ₹" + amount);
+    }
+
+    @Override
+    void accountType() {
+        System.out.println("Account Type: Current Account");
+    }
+}
+ 
+class TransactionThread extends Thread {
+    private Account account;
+    private double amount;
+    private boolean deposit;
+
+    TransactionThread(Account acc, double amt, boolean deposit) {
+        this.account = acc;
+        this.amount = amt;
+        this.deposit = deposit;
+    }
+
+    public void run() {
+        try {
+            if (deposit) account.deposit(amount);
+            else account.withdraw(amount);
+        } catch (InsufficientFundsException e) {
+            System.out.println("Transaction failed: " + e.getMessage());
+        }
+    }
+}
+ 
+public class MiniBankApp {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        Account account = null;
+
+        System.out.println("===== Welcome to MiniBankApp =====");
+        System.out.print("Enter your name: ");
+        String name = sc.nextLine();
+
+        System.out.print("Choose account type (1 - Savings, 2 - Current): ");
+        int type = sc.nextInt();
+        System.out.print("Enter initial deposit: ");
+        double deposit = sc.nextDouble();
+
+        if (type == 1)
+            account = new SavingsAccount(name, deposit);
+        else
+            account = new CurrentAccount(name, deposit);
+
+        account.accountType();
+
+        // MENU LOOP
+        int choice;
+        do {
+            System.out.println("\n---- Menu ----");
+            System.out.println("1. Deposit");
+            System.out.println("2. Withdraw");
+            System.out.println("3. Check Balance");
+            System.out.println("4. Threaded Transaction Demo");
+            System.out.println("5. Exit");
+            System.out.print("Enter choice: ");
+            choice = sc.nextInt();
+
+            switch (choice) {
+                case 1:
+                    System.out.print("Enter deposit amount: ");
+                    double depAmt = sc.nextDouble();
+                    account.deposit(depAmt);
+                    break;
+
+                case 2:
+                    System.out.print("Enter withdrawal amount: ");
+                    double wAmt = sc.nextDouble();
+                    try {
+                        account.withdraw(wAmt);
+                    } catch (InsufficientFundsException e) {
+                        System.out.println("Error: " + e.getMessage());
+                    }
+                    break;
+
+                case 3:
+                    account.displayBalance();
+                    break;
+
+                case 4:
+                    System.out.println("Running 2 transactions at the same time...");
+                    TransactionThread t1 = new TransactionThread(account, 500, true);
+                    TransactionThread t2 = new TransactionThread(account, 700, false);
+                    t1.start();
+                    t2.start();
+                    try {
+                        t1.join();
+                        t2.join();
+                    } catch (InterruptedException e) {
+                        System.out.println("Thread interrupted!");
+                    }
+                    break;
+
+                case 5:
+                    System.out.println("Thank you for using MiniBankApp!");
+                    break;
+
+                default:
+                    System.out.println("Invalid choice! Try again.");
+            }
+        } while (choice != 5);
+
+        sc.close();
+    }
+}
